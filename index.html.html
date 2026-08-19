@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Spicule ERP — 재고 관리</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#ffffff;--bg2:#f5f5f4;--bg3:#f0efed;
+  --text:#1a1a1a;--text2:#6b7280;--text3:#9ca3af;
+  --border:#e5e7eb;--border2:#d1d5db;
+  --green:#1D9E75;--green-dark:#0F6E56;--green-light:#E1F5EE;
+  --red:#A32D2D;--red-bg:#FCEBEB;--red-border:#E24B4A;
+  --warn-text:#A32D2D;--ok-text:#0F6E56;
+  --radius:8px;--radius-lg:12px;
+}
+@media(prefers-color-scheme:dark){
+  :root{--bg:#1c1c1e;--bg2:#2c2c2e;--bg3:#3a3a3c;--text:#f2f2f7;--text2:#aeaeb2;--text3:#636366;--border:#3a3a3c;--border2:#48484a;--green-light:#063d2a;--red-bg:#3b1010;}
+}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:14px;color:var(--text);background:var(--bg3);min-height:100vh}
+.erp-shell{min-height:100vh;display:flex;flex-direction:column}
+.topbar{background:var(--bg);border-bottom:1px solid var(--border);padding:0 20px;display:flex;align-items:center;gap:12px;height:52px;position:sticky;top:0;z-index:100;flex-wrap:wrap}
+.logo{font-size:16px;font-weight:600;letter-spacing:.5px;white-space:nowrap}.logo span{color:var(--green)}
+.tabs{display:flex;gap:2px;background:var(--bg2);border-radius:var(--radius);padding:3px;overflow-x:auto;flex:1;min-width:0}
+.tab-btn{padding:5px 12px;border:none;background:transparent;border-radius:6px;font-size:12px;cursor:pointer;white-space:nowrap;color:var(--text2);font-family:inherit;transition:all .15s}
+.tab-btn.active{background:var(--bg);color:var(--text);font-weight:500;border:1px solid var(--border)}
+.tab-btn:hover:not(.active){color:var(--text)}
+.topbar-right{display:flex;align-items:center;gap:8px;flex-shrink:0}
+.sync-status{font-size:11px;color:var(--text3);display:flex;align-items:center;gap:4px;white-space:nowrap}
+.sync-status.ok{color:var(--green-dark)}.sync-status.syncing{color:#BA7517}.sync-status.err{color:var(--red)}
+.btn-icon{padding:6px 12px;border:1px solid var(--border2);border-radius:var(--radius);background:transparent;font-size:12px;cursor:pointer;color:var(--text2);font-family:inherit;display:flex;align-items:center;gap:5px;white-space:nowrap;transition:all .15s}
+.btn-icon:hover{background:var(--bg2);color:var(--text)}.btn-icon.danger:hover{border-color:var(--red-border);color:var(--red)}
+.main{flex:1;padding:24px;overflow:auto;max-width:1200px;margin:0 auto;width:100%}
+.panel{display:none}.panel.active{display:block}
+.section-title{font-size:16px;font-weight:600;margin-bottom:16px;display:flex;align-items:center;gap:8px}
+.grid-auto{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;margin-bottom:24px}
+.grid-4{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:20px}
+@media(max-width:600px){.grid-4{grid-template-columns:repeat(2,1fr)}}
+.dash-card{background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-lg);padding:16px;cursor:pointer;transition:border-color .15s,box-shadow .15s}
+.dash-card:hover{border-color:var(--border2);box-shadow:0 2px 8px rgba(0,0,0,.06)}
+.dash-card.warning{border-color:var(--red-border);background:var(--red-bg)}
+.dc-label{font-size:11px;color:var(--text2);margin-bottom:8px;text-transform:uppercase;letter-spacing:.5px;font-weight:500}
+.dc-val{font-size:24px;font-weight:600;line-height:1}.dc-unit{font-size:13px;color:var(--text2);margin-left:3px;font-weight:400}
+.dc-warn{display:inline-flex;align-items:center;gap:4px;font-size:11px;color:var(--red);font-weight:600;margin-top:6px}
+.dc-last{font-size:11px;color:var(--text3);margin-top:5px}
+.stat-card{background:var(--bg2);border-radius:var(--radius);padding:14px 16px}
+.sl{font-size:12px;color:var(--text2);margin-bottom:5px;font-weight:500}.sv{font-size:22px;font-weight:600}.su{font-size:12px;color:var(--text2);font-weight:400}
+.card{background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-lg);padding:18px}.card+.card{margin-top:16px}
+.card-title{font-size:13px;font-weight:600;margin-bottom:14px;display:flex;align-items:center;gap:6px}
+.form-row{display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:10px;align-items:end}
+@media(max-width:560px){.form-row{grid-template-columns:1fr 1fr}.form-row .btn-green{grid-column:span 2}}
+.fg{display:flex;flex-direction:column;gap:5px}.fg label{font-size:12px;color:var(--text2);font-weight:500}
+.fg input,.fg select{width:100%;font-size:13px;padding:8px 10px;border:1px solid var(--border2);border-radius:var(--radius);background:var(--bg);color:var(--text);font-family:inherit;outline:none;transition:border-color .15s}
+.fg input:focus,.fg select:focus{border-color:var(--green)}
+.btn-green{padding:8px 16px;background:var(--green);color:#fff;border:none;border-radius:var(--radius);font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap;font-family:inherit;transition:background .15s}
+.btn-green:hover{background:var(--green-dark)}
+.btn-sm-green{padding:6px 10px;background:var(--green);color:#fff;border:none;border-radius:var(--radius);font-size:12px;font-weight:500;cursor:pointer;font-family:inherit}
+.btn-sm-green:hover{background:var(--green-dark)}
+.btn-del{padding:5px 9px;background:transparent;color:var(--text2);border:1px solid var(--border);border-radius:var(--radius);font-size:12px;cursor:pointer;font-family:inherit;transition:all .15s}
+.btn-del:hover{border-color:var(--red-border);color:var(--red)}
+.btn-outline{padding:7px 13px;background:transparent;border:1px solid var(--border2);border-radius:var(--radius);font-size:12px;cursor:pointer;color:var(--text2);font-family:inherit;transition:all .15s}
+.btn-outline:hover{background:var(--bg2);color:var(--text)}
+.ingr-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:18px}
+.ingr-btn{padding:7px 16px;border:1px solid var(--border);border-radius:20px;background:transparent;font-size:13px;cursor:pointer;color:var(--text2);font-family:inherit;transition:all .15s}
+.ingr-btn.active{background:var(--green);color:#fff;border-color:var(--green)}
+.ingr-btn:hover:not(.active){border-color:var(--border2);color:var(--text)}
+.log-table{width:100%;border-collapse:collapse;font-size:13px;table-layout:fixed}
+.log-table th{text-align:left;padding:8px 12px;font-size:11px;font-weight:600;color:var(--text2);border-bottom:1px solid var(--border);text-transform:uppercase;letter-spacing:.4px;background:var(--bg2)}
+.log-table td{padding:8px 12px;border-bottom:1px solid var(--border);color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.log-table tr:last-child td{border-bottom:none}.log-table tbody tr:hover{background:var(--bg2)}
+.badge{display:inline-flex;align-items:center;padding:3px 9px;border-radius:10px;font-size:11px;font-weight:600}
+.badge.in{background:#EAF3DE;color:#3B6D11}.badge.gain{background:var(--green-light);color:var(--green-dark)}.badge.use{background:var(--red-bg);color:var(--red)}
+.manage-row{display:flex;align-items:center;gap:8px;padding:11px 14px;border-bottom:1px solid var(--border);background:var(--bg)}
+.manage-row:last-child{border-bottom:none}
+.manage-row input{font-size:13px;padding:6px 10px;border:1px solid var(--border2);border-radius:var(--radius);background:var(--bg2);color:var(--text);font-family:inherit}
+.row-name{flex:1;font-size:13px;font-weight:500}.row-unit{font-size:12px;color:var(--text2);margin-right:4px;background:var(--bg2);padding:2px 8px;border-radius:10px}
+.manage-add-row{display:flex;gap:8px;align-items:center;padding:14px 0 0;flex-wrap:wrap}
+.manage-add-row input{font-size:13px;padding:8px 10px;border:1px solid var(--border2);border-radius:var(--radius);background:var(--bg);color:var(--text);font-family:inherit;outline:none}
+.manage-add-row input:focus{border-color:var(--green)}
+.empty{color:var(--text3);font-size:13px;text-align:center;padding:32px}
+.hint{font-size:12px;color:var(--text3);margin-top:-14px;margin-bottom:20px;display:flex;align-items:center;gap:4px}
+.warn-text{color:var(--red)}.ok-text{color:var(--ok-text)}
+.preview-text{font-size:12px;color:var(--text2);margin-top:6px;min-height:18px}
+.toast{position:fixed;bottom:24px;right:24px;background:var(--green);color:#fff;padding:10px 18px;border-radius:var(--radius-lg);font-size:13px;font-weight:500;opacity:0;transform:translateY(8px);transition:opacity .25s,transform .25s;pointer-events:none;z-index:999;box-shadow:0 4px 16px rgba(0,0,0,.15)}
+.toast.show{opacity:1;transform:translateY(0)}
+.info-box{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px;font-size:12px;color:var(--text2);line-height:1.7;margin-bottom:16px}
+.info-box strong{color:var(--text);font-weight:600}
+.info-box code{background:var(--bg3);padding:2px 6px;border-radius:4px;font-family:monospace;font-size:12px;color:var(--text)}
+.setup-steps{counter-reset:step;display:flex;flex-direction:column;gap:12px;margin-bottom:20px}
+.setup-step{display:flex;gap:14px;align-items:flex-start;background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-lg);padding:16px}
+.step-num{width:28px;height:28px;border-radius:50%;background:var(--green);color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;flex-shrink:0}
+.step-body{flex:1}.step-title{font-size:13px;font-weight:600;margin-bottom:4px}.step-desc{font-size:12px;color:var(--text2);line-height:1.6}
+.step-desc code{background:var(--bg2);padding:2px 6px;border-radius:4px;font-family:monospace;font-size:11px;color:var(--text);display:inline-block}
+.step-desc pre{background:var(--bg2);padding:10px 14px;border-radius:var(--radius);font-family:monospace;font-size:11px;line-height:1.6;margin-top:6px;overflow-x:auto;color:var(--text);white-space:pre-wrap;word-break:break-all}
+.url-input-row{display:flex;gap:8px;align-items:center;margin-top:12px;flex-wrap:wrap}
+.url-input-row input{flex:1;min-width:200px;font-size:13px;padding:8px 12px;border:1px solid var(--border2);border-radius:var(--radius);background:var(--bg);color:var(--text);font-family:inherit;outline:none}
+.url-input-row input:focus{border-color:var(--green)}
+.conn-badge{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:500;padding:4px 10px;border-radius:10px;margin-left:8px}
+.conn-badge.connected{background:var(--green-light);color:var(--green-dark)}
+.conn-badge.disconnected{background:var(--red-bg);color:var(--red)}
+.spinner{width:13px;height:13px;border:2px solid var(--border);border-top-color:var(--green);border-radius:50%;animation:spin .6s linear infinite;display:inline-block}
+@keyframes spin{to{transform:rotate(360deg)}}
+.divider{height:1px;background:var(--border);margin:20px 0}
+</style>
+</head>
+<body>
+<div class="erp-shell">
+<div class="topbar">
+  <div class="logo">Spicule <span>ERP</span></div>
+  <div class="tabs" id="mainTabs"></div>
+  <div class="topbar-right">
+    <div class="sync-status" id="syncStatus">
+      <span id="syncIcon">⬤</span>
+      <span id="syncText">연결 안 됨</span>
+    </div>
+    <button class="btn-icon" onclick="syncNow()" id="syncBtn">
+      ↻ 동기화
+    </button>
+    <button class="btn-icon" onclick="switchTab('settings')">
+      ⚙ 원료 관리
+    </button>
+    <button class="btn-icon" onclick="switchTab('setup')">
+      🔗 시트 연결
+    </button>
+  </div>
+</div>
+
+<div class="main" id="mainContent">
+  <!-- 대시보드 -->
+  <div class="panel" id="panel-dashboard">
+    <div class="section-title">📊 전체 재고 현황</div>
+    <div class="grid-auto" id="dashCards"></div>
+    <div class="hint">ℹ 카드 클릭 시 해당 원료 탭으로 이동 · 1 단위 미만 시 경고 자동 표시</div>
+  </div>
+
+  <!-- 개별 원료 -->
+  <div class="panel" id="panel-ingr">
+    <div class="ingr-tabs" id="ingrTabs"></div>
+    <div id="ingrContent"></div>
+  </div>
+
+  <!-- 원료 관리 -->
+  <div class="panel" id="panel-settings">
+    <div class="section-title">⚙ 원료 항목 관리</div>
+    <div class="card" style="margin-bottom:16px">
+      <div class="card-title">등록된 원료</div>
+      <div style="font-size:12px;color:var(--text2);margin-bottom:14px">이름·단위를 수정하거나 항목을 추가·삭제할 수 있습니다.</div>
+      <div id="manageList" style="border:1px solid var(--border);border-radius:var(--radius);overflow:hidden"></div>
+      <div class="manage-add-row">
+        <input type="text" id="newIngrName" placeholder="새 원료 이름" style="flex:1;max-width:200px">
+        <input type="text" id="newIngrUnit" placeholder="단위 (기본: kg)" style="width:110px">
+        <button class="btn-green" onclick="addIngredient()">+ 추가</button>
+      </div>
+    </div>
+    <button class="btn-outline" onclick="switchTab('dashboard')" style="display:inline-flex;align-items:center;gap:6px">← 재고 현황으로</button>
+  </div>
+
+  <!-- Google Sheets 설정 -->
+  <div class="panel" id="panel-setup">
+    <div class="section-title">🔗 Google Sheets 연동 설정</div>
+
+    <div class="info-box" style="border-left:3px solid var(--green)">
+      <strong>연동 방식 안내</strong><br>
+      Google Apps Script를 웹 API로 배포하여 Google 스프레드시트에 데이터를 저장·불러옵니다.<br>
+      한 번 설정하면 어떤 기기·브라우저에서도 같은 데이터를 실시간으로 사용할 수 있습니다.
+    </div>
+
+    <div class="setup-steps">
+      <div class="setup-step">
+        <div class="step-num">1</div>
+        <div class="step-body">
+          <div class="step-title">Google 스프레드시트 새로 만들기</div>
+          <div class="step-desc">
+            <a href="https://sheets.new" target="_blank" style="color:var(--green);font-weight:600">sheets.new</a> 에서 새 스프레드시트를 열고 이름을 <code>Spicule ERP</code> 로 지정하세요.
+          </div>
+        </div>
+      </div>
+      <div class="setup-step">
+        <div class="step-num">2</div>
+        <div class="step-body">
+          <div class="step-title">Apps Script 편집기 열기</div>
+          <div class="step-desc">
+            스프레드시트 상단 메뉴에서 <strong>확장 프로그램 → Apps Script</strong> 를 클릭하세요.
+          </div>
+        </div>
+      </div>
+      <div class="setup-step">
+        <div class="step-num">3</div>
+        <div class="step-body">
+          <div class="step-title">아래 코드를 붙여넣고 저장 (Ctrl+S)</div>
+          <div class="step-desc">
+            편집기의 기존 내용을 모두 지우고 아래 코드를 그대로 붙여넣으세요.
+            <pre>const SHEET_NAME = 'spicule_data';
+
+function doGet(e) {
+  const sheet = getOrCreateSheet();
+  const cell = sheet.getRange('A1').getValue();
+  const data = cell ? cell : JSON.stringify({ingredients:[], logs:{}});
+  return ContentService.createTextOutput(data).setMimeType(ContentService.MimeType.JSON);
+}
+
+function doPost(e) {
+  const sheet = getOrCreateSheet();
+  sheet.getRange('A1').setValue(e.postData.contents);
+  return ContentService.createTextOutput('ok').setMimeType(ContentService.MimeType.TEXT);
+}
+
+function getOrCreateSheet() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  return ss.getSheetByName(SHEET_NAME) || ss.insertSheet(SHEET_NAME);
+}</pre>
+          </div>
+        </div>
+      </div>
+      <div class="setup-step">
+        <div class="step-num">4</div>
+        <div class="step-body">
+          <div class="step-title">웹 앱으로 배포</div>
+          <div class="step-desc">
+            상단 메뉴 <strong>배포 → 새 배포</strong> 클릭 →<br>
+            유형: <strong>웹 앱</strong> 선택 →<br>
+            실행 계정: <strong>나</strong> →<br>
+            액세스 권한: <strong>모든 사용자</strong> →<br>
+            <strong>배포</strong> 버튼 클릭 → Google 계정 권한 허용<br><br>
+            배포 완료 후 표시되는 <strong>웹 앱 URL</strong>을 복사하세요.
+          </div>
+        </div>
+      </div>
+      <div class="setup-step">
+        <div class="step-num">5</div>
+        <div class="step-body">
+          <div class="step-title">웹 앱 URL 입력 후 연결</div>
+          <div class="step-desc">
+            복사한 URL을 아래에 붙여넣고 연결 버튼을 누르세요.
+            <div class="url-input-row">
+              <input type="text" id="gasUrl" placeholder="https://script.google.com/macros/s/.../exec">
+              <button class="btn-green" onclick="connectSheet()">연결 테스트</button>
+              <span id="connBadge" class="conn-badge disconnected">● 미연결</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap">
+      <button class="btn-green" onclick="pushToSheet()" id="pushBtn" disabled>⬆ 현재 데이터를 시트에 저장</button>
+      <button class="btn-outline" onclick="pullFromSheet()" id="pullBtn" disabled>⬇ 시트에서 데이터 불러오기</button>
+      <button class="btn-outline" onclick="switchTab('dashboard')">← 재고 현황으로</button>
+    </div>
+  </div>
+</div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const WARN = 1;
+const LOCAL_KEY = 'spicule-erp-v4';
+const GAS_URL_KEY = 'spicule-erp-gas-url';
+
+const DEFAULT_INGREDIENTS = [
+  {name:'에스프레소빈',unit:'kg'},{name:'디카페인빈',unit:'kg'},
+  {name:'우유',unit:'L'},{name:'두유',unit:'L'},{name:'오트밀크',unit:'L'},
+];
+const DEFAULT_LOGS = {
+  '에스프레소빈':[{date:'2025-06-01',type:'입고',qty:10},{date:'2025-06-03',type:'사용',qty:2.5},{date:'2025-06-07',type:'사용',qty:1.8},{date:'2025-06-10',type:'입고',qty:5}],
+  '디카페인빈':[{date:'2025-06-02',type:'입고',qty:6},{date:'2025-06-05',type:'사용',qty:2},{date:'2025-06-09',type:'사용',qty:1.5}],
+  '우유':[{date:'2025-06-01',type:'입고',qty:20},{date:'2025-06-04',type:'사용',qty:8},{date:'2025-06-08',type:'입고',qty:10},{date:'2025-06-10',type:'사용',qty:5}],
+  '두유':[{date:'2025-06-03',type:'입고',qty:8},{date:'2025-06-06',type:'사용',qty:3},{date:'2025-06-09',type:'사용',qty:2.5}],
+  '오트밀크':[{date:'2025-06-02',type:'입고',qty:5},{date:'2025-06-05',type:'사용',qty:2},{date:'2025-06-10',type:'사용',qty:1.2}],
+};
+
+let ingredients = [];
+let logs = {};
+let currentIngr = '';
+let currentTab = 'dashboard';
+let editingIdx = null;
+let gasUrl = '';
+let isConnected = false;
+let saveTimer = null;
+
+// ── 로컬 저장 ──────────────────────────────
+function saveLocal() {
+  try {
+    localStorage.setItem(LOCAL_KEY, JSON.stringify({ingredients, logs, savedAt: new Date().toISOString()}));
+  } catch(e){}
+}
+
+function loadLocal() {
+  try {
+    gasUrl = localStorage.getItem(GAS_URL_KEY) || '';
+    const raw = localStorage.getItem(LOCAL_KEY);
+    if (raw) {
+      const d = JSON.parse(raw);
+      ingredients = d.ingredients || JSON.parse(JSON.stringify(DEFAULT_INGREDIENTS));
+      logs = d.logs || JSON.parse(JSON.stringify(DEFAULT_LOGS));
+    } else {
+      ingredients = JSON.parse(JSON.stringify(DEFAULT_INGREDIENTS));
+      logs = JSON.parse(JSON.stringify(DEFAULT_LOGS));
+    }
+  } catch(e) {
+    ingredients = JSON.parse(JSON.stringify(DEFAULT_INGREDIENTS));
+    logs = JSON.parse(JSON.stringify(DEFAULT_LOGS));
+  }
+  currentIngr = ingredients[0]?.name || '';
+  if (gasUrl) { isConnected = true; updateConnUI(true); }
+}
+
+function scheduleSave() {
+  saveLocal();
+  clearTimeout(saveTimer);
+  if (isConnected && gasUrl) {
+    setSyncStatus('syncing');
+    saveTimer = setTimeout(() => pushToSheetSilent(), 1200);
+  }
+}
+
+// ── Google Sheets 연동 ─────────────────────
+async function connectSheet() {
+  const url = document.getElementById('gasUrl').value.trim();
+  if (!url) { alert('URL을 입력해 주세요.'); return; }
+  if (!url.startsWith('https://script.google.com')) { alert('올바른 Google Apps Script URL이 아닙니다.'); return; }
+  setSyncStatus('syncing');
+  try {
+    const res = await fetch(url, {method:'GET'});
+    if (!res.ok) throw new Error('응답 오류');
+    await res.json();
+    gasUrl = url;
+    localStorage.setItem(GAS_URL_KEY, gasUrl);
+    isConnected = true;
+    updateConnUI(true);
+    setSyncStatus('ok');
+    document.getElementById('pushBtn').disabled = false;
+    document.getElementById('pullBtn').disabled = false;
+    showToast('연결 성공! 시트와 동기화됩니다.');
+  } catch(e) {
+    isConnected = false;
+    updateConnUI(false);
+    setSyncStatus('err');
+    showToast('연결 실패 — URL을 확인해 주세요');
+  }
+}
+
+async function pushToSheet() {
+  if (!gasUrl) { showToast('먼저 시트 연결을 완료해 주세요.'); return; }
+  setSyncStatus('syncing');
+  try {
+    const payload = JSON.stringify({ingredients, logs, savedAt: new Date().toISOString()});
+    await fetch(gasUrl, {method:'POST', body: payload});
+    setSyncStatus('ok');
+    showToast('Google Sheets에 저장되었습니다');
+  } catch(e) {
+    setSyncStatus('err');
+    showToast('저장 실패 — 네트워크를 확인해 주세요');
+  }
+}
+
+async function pushToSheetSilent() {
+  if (!gasUrl || !isConnected) return;
+  setSyncStatus('syncing');
+  try {
+    const payload = JSON.stringify({ingredients, logs, savedAt: new Date().toISOString()});
+    await fetch(gasUrl, {method:'POST', body: payload});
+    setSyncStatus('ok');
+  } catch(e) {
+    setSyncStatus('err');
+  }
+}
+
+async function pullFromSheet() {
+  if (!gasUrl) { showToast('먼저 시트 연결을 완료해 주세요.'); return; }
+  setSyncStatus('syncing');
+  try {
+    const res = await fetch(gasUrl + '?t=' + Date.now());
+    const d = await res.json();
+    if (d.ingredients) ingredients = d.ingredients;
+    if (d.logs) logs = d.logs;
+    saveLocal();
+    currentIngr = ingredients[0]?.name || '';
+    setSyncStatus('ok');
+    renderAll();
+    showToast('시트에서 최신 데이터를 불러왔습니다');
+  } catch(e) {
+    setSyncStatus('err');
+    showToast('불러오기 실패 — 네트워크를 확인해 주세요');
+  }
+}
+
+async function syncNow() {
+  if (!isConnected || !gasUrl) { showToast('시트 연결 탭에서 먼저 연결해 주세요.'); return; }
+  await pullFromSheet();
+}
+
+function updateConnUI(connected) {
+  const badge = document.getElementById('connBadge');
+  const syncEl = document.getElementById('syncStatus');
+  if (badge) {
+    badge.className = 'conn-badge ' + (connected ? 'connected' : 'disconnected');
+    badge.textContent = connected ? '● 연결됨' : '● 미연결';
+  }
+  if (document.getElementById('gasUrl') && gasUrl) {
+    document.getElementById('gasUrl').value = gasUrl;
+  }
+  document.getElementById('pushBtn').disabled = !connected;
+  document.getElementById('pullBtn').disabled = !connected;
+}
+
+function setSyncStatus(state) {
+  const icon = document.getElementById('syncIcon');
+  const text = document.getElementById('syncText');
+  const el = document.getElementById('syncStatus');
+  if (!icon || !text || !el) return;
+  el.className = 'sync-status';
+  if (state === 'ok') {
+    el.classList.add('ok');
+    const t = new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'});
+    icon.textContent = '⬤'; text.textContent = t + ' 동기화됨';
+  } else if (state === 'syncing') {
+    el.classList.add('syncing');
+    icon.textContent = '◌'; text.textContent = '동기화 중...';
+  } else if (state === 'err') {
+    el.classList.add('err');
+    icon.textContent = '⬤'; text.textContent = '동기화 실패';
+  } else {
+    icon.textContent = '⬤'; text.textContent = '연결 안 됨';
+  }
+}
+
+// ── 계산 ───────────────────────────────────
+function calcStats(name) {
+  const rows = (logs[name]||[]).slice().sort((a,b)=>a.date.localeCompare(b.date));
+  let stock=0,totalIn=0,totalGain=0,totalUse=0,lastDate='';
+  rows.forEach(r => {
+    if(r.type==='입고'){stock+=r.qty;totalIn+=r.qty;}
+    else if(r.type==='수득'){stock+=r.qty;totalGain+=r.qty;}
+    else{stock-=r.qty;totalUse+=r.qty;}
+    lastDate=r.date;
+  });
+  return {stock:Math.round(stock*100)/100,totalIn:Math.round(totalIn*100)/100,totalGain:Math.round(totalGain*100)/100,totalUse:Math.round(totalUse*100)/100,lastDate};
+}
+
+function calcRunning(name) {
+  const rows = (logs[name]||[]).slice().sort((a,b)=>a.date.localeCompare(b.date));
+  let bal = 0;
+  return rows.map(r => {
+    if(r.type==='입고'||r.type==='수득') bal+=r.qty; else bal-=r.qty;
+    bal = Math.round(bal*100)/100;
+    return {...r, balance:bal};
+  }).reverse();
+}
+
+function getUnit(name) {
+  const f = ingredients.find(i=>i.name===name);
+  return f ? f.unit : 'kg';
+}
+
+// ── 렌더링 ─────────────────────────────────
+function renderTabBar() {
+  const tabs = document.getElementById('mainTabs');
+  tabs.innerHTML =
+    `<button class="tab-btn${currentTab==='dashboard'?' active':''}" onclick="switchTab('dashboard')">재고 현황</button>` +
+    ingredients.map(i =>
+      `<button class="tab-btn${currentTab==='ingr'&&currentIngr===i.name?' active':''}" onclick="switchTab('ingr','${i.name}')">${i.name}</button>`
+    ).join('');
+}
+
+function renderDashboard() {
+  const c = document.getElementById('dashCards');
+  if (!ingredients.length) { c.innerHTML = `<div class="empty">등록된 원료가 없습니다.<br>원료 관리에서 추가해 주세요.</div>`; return; }
+  c.innerHTML = ingredients.map(({name}) => {
+    const s = calcStats(name); const unit = getUnit(name); const warn = s.stock < WARN;
+    return `<div class="dash-card${warn?' warning':''}" onclick="switchTab('ingr','${name}')">
+      <div class="dc-label">${name}</div>
+      <div class="dc-val">${s.stock}<span class="dc-unit">${unit}</span></div>
+      ${warn ? `<div class="dc-warn">⚠ 재고 부족</div>` : ''}
+      <div class="dc-last">최근: ${s.lastDate||'—'}</div>
+    </div>`;
+  }).join('');
+}
+
+function renderIngrTabs() {
+  document.getElementById('ingrTabs').innerHTML = ingredients.map(i =>
+    `<button class="ingr-btn${i.name===currentIngr?' active':''}" onclick="selectIngr('${i.name}')">${i.name}</button>`
+  ).join('');
+}
+
+function renderIngrContent() {
+  const name = currentIngr;
+  const ingr = ingredients.find(i=>i.name===name);
+  if (!ingr) { document.getElementById('ingrContent').innerHTML=`<div class="empty">원료를 선택해 주세요.</div>`; return; }
+  const unit = ingr.unit; const s = calcStats(name); const rows = calcRunning(name); const warn = s.stock < WARN;
+  const today = new Date().toISOString().slice(0,10);
+  document.getElementById('ingrContent').innerHTML = `
+    <div class="grid-4" style="margin-bottom:18px">
+      <div class="stat-card"><div class="sl">현재 재고</div><div class="sv ${warn?'warn-text':'ok-text'}">${s.stock}<span class="su"> ${unit}</span></div>${warn?`<div style="font-size:11px;color:var(--red);margin-top:4px;font-weight:500">⚠ ${WARN}${unit} 미만</div>`:''}</div>
+      <div class="stat-card"><div class="sl">총 입고량</div><div class="sv">${s.totalIn}<span class="su"> ${unit}</span></div></div>
+      <div class="stat-card"><div class="sl">총 수득량</div><div class="sv">${s.totalGain}<span class="su"> ${unit}</span></div></div>
+      <div class="stat-card"><div class="sl">총 사용량</div><div class="sv">${s.totalUse}<span class="su"> ${unit}</span></div></div>
+    </div>
+    <div style="display:inline-flex;align-items:center;gap:8px;background:var(--bg2);padding:8px 14px;border-radius:var(--radius);margin-bottom:18px;font-size:12px;color:var(--text2)">
+      최근 변경일 <strong style="color:var(--text);font-size:13px">${s.lastDate||'—'}</strong>
+    </div>
+    <div class="card" style="margin-bottom:16px">
+      <div class="card-title">거래 등록</div>
+      <div class="form-row">
+        <div class="fg"><label>날짜</label><input type="date" id="fDate" value="${today}"></div>
+        <div class="fg"><label>유형</label><select id="fType"><option value="입고">입고</option><option value="수득">수득</option><option value="사용">사용</option></select></div>
+        <div class="fg"><label>수량 (${unit})</label><input type="number" id="fQty" min="0.01" step="0.01" placeholder="0.00" oninput="updatePreview('${name}','${unit}')"></div>
+        <button class="btn-green" onclick="addLog('${name}')">등록</button>
+      </div>
+      <div class="preview-text" id="fPreview"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">거래 내역 (잔여 재고 자동 계산)</div>
+      ${rows.length===0 ? `<div class="empty">등록된 거래가 없습니다</div>` : `
+      <div style="overflow-x:auto">
+      <table class="log-table">
+        <colgroup><col style="width:20%"><col style="width:16%"><col style="width:22%"><col style="width:26%"><col style="width:16%"></colgroup>
+        <thead><tr><th>날짜</th><th>유형</th><th>수량</th><th>잔여 재고</th><th></th></tr></thead>
+        <tbody>${rows.map((r,i)=>`<tr>
+          <td>${r.date}</td>
+          <td><span class="badge ${r.type==='입고'?'in':r.type==='수득'?'gain':'use'}">${r.type}</span></td>
+          <td>${r.type==='사용'?'−':'+'}${r.qty} ${unit}</td>
+          <td style="font-weight:600;color:${r.balance<WARN?'var(--red)':'var(--text)'}">
+            ${r.balance} ${unit}${r.balance<WARN?' ⚠':''}
+          </td>
+          <td><button class="btn-del" onclick="delLog('${name}',${rows.length-1-i})">삭제</button></td>
+        </tr>`).join('')}
+        </tbody>
+      </table></div>`}
+    </div>`;
+}
+
+function renderManageList() {
+  const el = document.getElementById('manageList');
+  if (!ingredients.length) { el.innerHTML=`<div class="empty">등록된 원료가 없습니다</div>`; return; }
+  el.innerHTML = ingredients.map((ingr,idx) => `
+    <div class="manage-row">
+      <span style="font-size:12px;color:var(--text3);width:22px;text-align:right;flex-shrink:0">${idx+1}</span>
+      ${editingIdx===idx
+        ? `<input type="text" id="editName-${idx}" value="${ingr.name}" style="flex:1;max-width:180px">
+           <input type="text" id="editUnit-${idx}" value="${ingr.unit}" style="width:70px">
+           <button class="btn-sm-green" onclick="saveEdit(${idx})">저장</button>
+           <button class="btn-outline" style="padding:5px 10px;font-size:12px" onclick="cancelEdit()">취소</button>`
+        : `<span class="row-name">${ingr.name}</span>
+           <span class="row-unit">${ingr.unit}</span>
+           <button class="btn-outline" style="padding:5px 10px;font-size:12px" onclick="startEdit(${idx})">수정</button>
+           <button class="btn-del" onclick="removeIngredient(${idx})">삭제</button>`
+      }
+    </div>`).join('');
+}
+
+// ── 이벤트 핸들러 ──────────────────────────
+function startEdit(idx){editingIdx=idx;renderManageList();}
+function cancelEdit(){editingIdx=null;renderManageList();}
+
+function saveEdit(idx) {
+  const newName = document.getElementById(`editName-${idx}`).value.trim();
+  const newUnit = document.getElementById(`editUnit-${idx}`).value.trim()||'kg';
+  if(!newName){alert('이름을 입력해 주세요.');return;}
+  const oldName = ingredients[idx].name;
+  if(newName!==oldName&&ingredients.find(i=>i.name===newName)){alert('이미 같은 이름의 원료가 있습니다.');return;}
+  if(oldName!==newName){logs[newName]=logs[oldName]||[];delete logs[oldName];if(currentIngr===oldName)currentIngr=newName;}
+  ingredients[idx]={name:newName,unit:newUnit};
+  editingIdx=null;
+  scheduleSave();renderAll();showToast(`"${newName}" 수정 저장됨`);
+}
+
+function addIngredient() {
+  const name = document.getElementById('newIngrName').value.trim();
+  const unit = document.getElementById('newIngrUnit').value.trim()||'kg';
+  if(!name){alert('원료 이름을 입력해 주세요.');return;}
+  if(ingredients.find(i=>i.name===name)){alert('이미 같은 이름의 원료가 있습니다.');return;}
+  ingredients.push({name,unit});logs[name]=[];
+  document.getElementById('newIngrName').value='';document.getElementById('newIngrUnit').value='';
+  scheduleSave();renderAll();showToast(`"${name}" 추가됨`);
+}
+
+function removeIngredient(idx) {
+  const name=ingredients[idx].name;
+  if(!confirm(`"${name}" 항목과 모든 거래 내역을 삭제할까요?`))return;
+  ingredients.splice(idx,1);delete logs[name];
+  if(currentIngr===name)currentIngr=ingredients[0]?.name||'';
+  editingIdx=null;scheduleSave();renderAll();showToast(`"${name}" 삭제됨`);
+}
+
+function updatePreview(name,unit) {
+  const qty=parseFloat(document.getElementById('fQty')?.value||0);
+  const type=document.getElementById('fType')?.value;
+  const prev=document.getElementById('fPreview');
+  if(!prev||!qty||qty<=0){if(prev)prev.innerHTML='';return;}
+  const s=calcStats(name);
+  let after=type==='사용'?s.stock-qty:s.stock+qty;
+  after=Math.round(after*100)/100;
+  const warn=after<WARN;
+  prev.innerHTML=`등록 후 예상 잔여 재고: <strong style="color:${warn?'var(--red)':'var(--ok-text)'}">${after} ${unit}</strong>${warn?' — 재고 부족 주의':''}`;
+}
+
+function addLog(name) {
+  const date=document.getElementById('fDate').value;
+  const type=document.getElementById('fType').value;
+  const qty=parseFloat(document.getElementById('fQty').value);
+  if(!date||!type||!qty||qty<=0){alert('날짜, 유형, 수량을 모두 입력해 주세요.');return;}
+  if(!logs[name])logs[name]=[];
+  logs[name].push({date,type,qty});
+  scheduleSave();renderIngrContent();renderDashboard();showToast('거래가 등록되었습니다');
+}
+
+function delLog(name,sortedIdx) {
+  const rows=(logs[name]||[]).slice().sort((a,b)=>a.date.localeCompare(b.date));
+  const target=rows[sortedIdx];const i=logs[name].indexOf(target);
+  if(i>-1)logs[name].splice(i,1);
+  scheduleSave();renderIngrContent();renderDashboard();showToast('거래가 삭제되었습니다');
+}
+
+function selectIngr(name){currentIngr=name;renderIngrTabs();renderIngrContent();renderTabBar();}
+
+function switchTab(tab,ingr) {
+  currentTab=tab;
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  document.getElementById('panel-'+tab)?.classList.add('active');
+  if(tab==='ingr'){
+    if(ingr)currentIngr=ingr;
+    if(!ingredients.find(i=>i.name===currentIngr)&&ingredients.length)currentIngr=ingredients[0].name;
+    renderIngrTabs();renderIngrContent();
+  } else if(tab==='dashboard'){renderDashboard();}
+  else if(tab==='settings'){editingIdx=null;renderManageList();}
+  else if(tab==='setup'){
+    if(gasUrl)document.getElementById('gasUrl').value=gasUrl;
+    updateConnUI(isConnected);
+  }
+  renderTabBar();
+}
+
+function renderAll() {
+  renderTabBar();renderDashboard();
+  if(currentTab==='ingr'){renderIngrTabs();renderIngrContent();}
+  if(currentTab==='settings')renderManageList();
+}
+
+function showToast(msg) {
+  const t=document.getElementById('toast');
+  if(!t)return;
+  t.textContent=msg;t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),2200);
+}
+
+// ── 초기화 ─────────────────────────────────
+loadLocal();
+switchTab('dashboard');
+if(isConnected && gasUrl){
+  setSyncStatus('syncing');
+  pullFromSheet().catch(()=>{});
+}
+</script>
+</body>
+</html>
